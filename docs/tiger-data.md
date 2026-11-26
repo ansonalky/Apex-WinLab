@@ -4,7 +4,23 @@ Ingestion is `tiger_schema.sql`, `tiger_rows.py`, and `import_tiger.py`. The das
 
 `DATABASE_URL` is read from the environment, which is loaded from `.env`. It is never printed, and connection errors are redacted (no URL, host, or port).
 
-## Status (2026-11-14)
+## Verified 100-game import snapshot
+
+The original and expansion imports together contain **100 matches and 6,522,932 player-frame rows**. The completed expansion import was checked from a fresh database connection, including preservation of the original records and re-import checks for the final results.
+
+| Collection | Matches | Player-frame rows |
+| --- | --- | --- |
+| Original dataset | 51 | 3,312,521 |
+| `accepted-expansion-49` | 49 | 3,210,411 |
+| **Combined** | **100** | **6,522,932** |
+
+The combined final results contain **1,823 team-result rows** (936 original + 887 expansion) and **5,330 player-result rows** (2,707 original + 2,623 expansion). A player-frame row describes one player's recorded state at a replay second; it is not an independent match or training example.
+
+These are the verified import totals reported during integration, not a fresh measurement of the current service. Later saved URL imports can increase them. New-match predictions are generated and saved as games are opened, so their current row count needs a separate database query.
+
+The 100-game catalog is separate from the **original 51-game model dataset and its frozen six-game test set**. Importing expansion games did not retrain the model or change the frozen evaluation report.
+
+### Original import snapshot (2026-11-14)
 
 **Imported into Tiger Data** (TimescaleDB 2.32.0). `player_frames` is a hypertable on `ts` with 1-day chunks.
 
@@ -16,9 +32,9 @@ Ingestion is `tiger_schema.sql`, `tiger_rows.py`, and `import_tiger.py`. The das
 | `squad_estimates` | 41,670: `final_model_fitted` 37,544 (51 games), `held_out` 4,126 (6 games) |
 | `evaluation_reports` | 1 |
 
-This table is the original import, counted on 2026-11-14. It was not remeasured after the expansion games were loaded. The dashboard match list on this database later showed 100 matches: 51 `original` and 49 `accepted-expansion-49`. That is a catalog count from `/api/matches`, not a new audit of `player_frames` or `squad_estimates`. Saved new-match predictions can add `prediction_kind = new_match` rows for one game; those rows are not in the table above.
+This table records the original import only; the combined player-frame and final-result totals are above. The 41,670 prediction rows here are the original `held_out` and `final_model_fitted` rows, not the current total including `new_match` predictions.
 
-Checks, read back from a new connection:
+Original-dataset checks, read back from a new connection:
 - `--check-reimport` on 123349 leaves every count unchanged.
 - No duplicate `(ts, game_id, player_id)` rows.
 - Sampled frames of 123349 (train) and 123633 (held-out) equal the file store.
